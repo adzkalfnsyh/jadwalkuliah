@@ -152,6 +152,7 @@ body {
   letter-spacing: -0.005em;
   padding: 0 28px 56px;
   max-width: 100%;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   transition: background var(--transition), color var(--transition);
@@ -844,6 +845,72 @@ main {
   .brand-title {
     font-size: 1.05rem;
   }
+}
+
+/* HP sangat kecil (lebih aman) */
+@media (max-width: 480px) {
+  body { padding: 0 14px 36px; }
+
+  .site-header { margin: 0 -14px; padding: 0 14px; }
+
+  .site-header-inner { padding: 12px 0; gap: 8px; }
+
+  .header-btn { width: 40px; height: 40px; }
+
+  .header-btn svg { width: 14px; height: 14px; }
+
+  .brand-title { font-size: 1rem; }
+
+  .brand-sub { font-size: 0.7rem; }
+
+  .hero-time { font-size: 1.1rem; }
+
+  .controls { gap: 8px; }
+
+  .search-box { min-width: 0; }
+
+  .stats-grid { grid-template-columns: 1fr; }
+
+  .stat-card { padding: 14px 12px; }
+
+  .stat-nilai { font-size: 1.25rem; }
+
+  .stat-label { font-size: 0.68rem; }
+
+  .hari { padding: 0 14px; }
+
+  .mk { padding: 10px 0; gap: 6px; }
+
+  .mk-jam { font-size: 0.8rem; }
+
+  .mk .nama { font-size: 0.86rem; }
+
+  .mk .detail { font-size: 0.72rem; gap: 2px 6px; }
+
+  .modal-panel { width: min(96vw, 500px); }
+
+  .modal-panel-form { width: min(96vw, 500px); }
+
+  .modal-form-body { padding: 16px; }
+
+  .modal-header { padding: 16px 16px 10px; }
+
+  .modal-actions { padding: 10px 16px 16px; }
+
+  .form-actions { flex-direction: column-reverse; gap: 8px; }
+
+  .form-actions .btn,
+  .form-actions .btn-outline {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 16px;
+  }
+
+  .section-title { font-size: 0.72rem; }
+
+  .filter-btn { font-size: 0.7rem; padding: 3px 8px; }
+
+  .site-footer { font-size: 0.68rem; }
 }
 
 /* ============================================================
