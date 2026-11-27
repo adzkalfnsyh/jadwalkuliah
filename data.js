@@ -11,12 +11,11 @@ const semester = {
   label: "Semester Ganjil 2026/2027"
 };
 
-// ---------- Daftar mata kuliah ----------
-// Urutkan per hari dan per jam. Field "materi" berisi link folder Drive.
-// Kalau tidak ada link, isi dengan string kosong "".
-// Format jam wajib "HH:MM-HH:MM" (contoh: "08:20-10:50").
-// Tambahkan "online: true" kalau mata kuliah ini daring (tanpa ruang fisik).
-const mataKuliah = [
+// ---------- Kunci penyimpanan ----------
+const KUNCI_MATA_KULIAH = "jadwal:mataKuliah:v1";
+
+// ---------- Data mata kuliah default ----------
+const MATA_KULIAH_DEFAULT = [
   {
     kode: "0624",
     nama: "Statistika dan Probabilitas",
@@ -100,3 +99,82 @@ const mataKuliah = [
     materi: "https://drive.google.com/drive/folders/1AyoWK-AF9APXeb3p0FXuaouMofDCRnwK"
   }
 ];
+
+// ---------- Pengelola data mata kuliah (default + localStorage) ----------
+
+function muatMataKuliah() {
+  try {
+    const simpan = localStorage.getItem(KUNCI_MATA_KULIAH);
+    if (simpan) {
+      const data = JSON.parse(simpan);
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map(normalisasiMataKuliah);
+      }
+    }
+  } catch (e) {
+    console.warn("[data] Gagal baca localStorage:", e);
+  }
+  return MATA_KULIAH_DEFAULT.map(normalisasiMataKuliah);
+}
+
+function simpanMataKuliah(daftar) {
+  try {
+    localStorage.setItem(KUNCI_MATA_KULIAH, JSON.stringify(daftar));
+  } catch (e) {
+    console.warn("[data] Gagal tulis localStorage:", e);
+  }
+}
+
+function normalisasiMataKuliah(mk) {
+  return {
+    kode: String(mk.kode || ""),
+    nama: String(mk.nama || ""),
+    hari: String(mk.hari || "Senin"),
+    jam: String(mk.jam || "08:00-09:00"),
+    sks: Number(mk.sks) || 0,
+    ruang: String(mk.ruang || ""),
+    dosen: String(mk.dosen || ""),
+    materi: String(mk.materi || ""),
+    online: mk.online === true
+  };
+}
+
+let mataKuliah = muatMataKuliah();
+
+function tambahMataKuliah(mkBaru) {
+  const mk = normalisasiMataKuliah(mkBaru);
+  mataKuliah.push(mk);
+  simpanMataKuliah(mataKuliah);
+  return mk;
+}
+
+function ubahMataKuliah(index, mkBaru) {
+  if (index < 0 || index >= mataKuliah.length) return null;
+  mataKuliah[index] = normalisasiMataKuliah(mkBaru);
+  simpanMataKuliah(mataKuliah);
+  return mataKuliah[index];
+}
+
+function hapusMataKuliah(index) {
+  if (index < 0 || index >= mataKuliah.length) return null;
+  const dihapus = mataKuliah.splice(index, 1)[0];
+  simpanMataKuliah(mataKuliah);
+  return dihapus;
+}
+
+function cariMataKuliah(teks) {
+  const q = String(teks || "").toLowerCase().trim();
+  if (!q) return mataKuliah.slice();
+  return mataKuliah.filter(
+    mk =>
+      mk.nama.toLowerCase().includes(q) ||
+      mk.kode.toLowerCase().includes(q) ||
+      mk.dosen.toLowerCase().includes(q) ||
+      mk.hari.toLowerCase().includes(q) ||
+      mk.ruang.toLowerCase().includes(q)
+  );
+}
+
+function hitungTotalSKS(daftar) {
+  return daftar.reduce((total, mk) => total + (mk.sks || 0), 0);
+}

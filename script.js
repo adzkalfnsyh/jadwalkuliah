@@ -16,7 +16,11 @@ const state = {
   notifAktif: false,
   notifTerkirim: new Set(),
   swRegistration: null,
-  installPrompt: null
+  installPrompt: null,
+  cariTeks: "",
+  indexEdit: null,
+  mkDetail: null,
+  undo: { mk: null, index: null, timer: null }
 };
 
 // ---------- Utilitas ----------
@@ -587,9 +591,11 @@ function renderKuliahBerikutnya() {
     if (!hasil) {
       container.innerHTML = `
         <div class="next-card next-kosong">
-          Belum ada data mata kuliah.
+          <div>Belum ada data mata kuliah.</div>
+          <button type="button" class="btn" id="btn-tambah-dari-kosong" style="margin-top:12px;">Tambah mata kuliah</button>
         </div>
       `;
+      document.getElementById("btn-tambah-dari-kosong")?.addEventListener("click", () => bukaForm());
     } else {
       const { mk, status } = hasil;
       const label = labelKartu(status, mk.hari);
@@ -634,6 +640,22 @@ function ringkasanHari(daftar) {
   return `${jumlahMk} MK · ${jumlahSks} SKS`;
 }
 
+function renderStats() {
+  const totalMk = document.getElementById("stat-total-mk");
+  const totalSks = document.getElementById("stat-total-sks");
+  const hariIniMk = document.getElementById("stat-hari-ini");
+  const hariIniSks = document.getElementById("stat-sks-hari-ini");
+
+  const daftar = mataKuliah;
+  const hari = hariIni();
+  const hariIniDaftar = daftar.filter(mk => mk.hari === hari);
+
+  if (totalMk) totalMk.textContent = daftar.length;
+  if (totalSks) totalSks.textContent = hitungTotalSKS(daftar);
+  if (hariIniMk) hariIniMk.textContent = hariIniDaftar.length;
+  if (hariIniSks) hariIniSks.textContent = hitungTotalSKS(hariIniDaftar);
+}
+
 function renderJadwal() {
   const container = document.getElementById("daftar-hari");
   const kosong = document.getElementById("jadwal-kosong");
@@ -642,15 +664,17 @@ function renderJadwal() {
 
   const hariSekarang = hariIni();
   const filterAktif = state.filterJadwal === "hari-ini";
+  const daftarTersaring = cariMataKuliah(state.cariTeks);
 
   let jumlahDitampilkan = 0;
 
   urutanHari.forEach(hari => {
     if (filterAktif && hari !== hariSekarang) return;
 
-    const daftar = mataKuliah
+    const daftar = daftarTersaring
       .filter(mk => mk.hari === hari)
-      .sort((a, b) => jamKeMenit(a.jam.split("-")[0]) - jamKeMenit(b.jam.split("-")[0]));
+      .sort((a, b) => jamKeMenit(a.jam.split("-")[0]) - jamKeMenit(b.jam.split("-")[0]))
+      .map((mk, i) => ({ mk, realIndex: mataKuliah.indexOf(mk) }));
 
     if (daftar.length === 0) return;
 
@@ -666,10 +690,10 @@ function renderJadwal() {
 
     const ringkas = document.createElement("span");
     ringkas.className = "hari-ringkas";
-    ringkas.textContent = ringkasanHari(daftar);
+    ringkas.textContent = ringkasanHari(daftar.map(d => d.mk));
     h3.appendChild(ringkas);
 
-    daftar.forEach(mk => {
+    daftar.forEach(({ mk, realIndex }) => {
       const [jamMulai, jamSelesai] = mk.jam.split("-");
 
       const item = document.createElement("div");
@@ -677,6 +701,11 @@ function renderJadwal() {
       item.dataset.kode = mk.kode;
       item.dataset.jam = mk.jam;
       item.dataset.hari = hari;
+      item.dataset.index = realIndex;
+      item.addEventListener("click", (e) => {
+        if (e.target.closest("a, button")) return;
+        bukaDetail(realIndex);
+      });
 
       const detail = [];
       detail.push(`<span>${escapeHtml(mk.online ? "Online" : mk.ruang)}</span>`);
@@ -714,6 +743,246 @@ function renderJadwal() {
   if (kosong) {
     kosong.hidden = !(filterAktif && jumlahDitampilkan === 0);
   }
+
+  renderStats();
+  perbaruiHighlight();
+}
+
+// ---------- Modal detail mata kuliah ----------
+
+function bukaDetail(index) {
+  const mk = mataKuliah[index];
+  if (!mk) return;
+  state.mkDetail = { index, mk };
+
+  const tempat = mk.online ? "Online" : `Ruang ${mk.ruang}`;
+  const materiEl = document.getElementById("modal-materi");
+  const href = escapeHref(mk.materi);
+
+  document.getElementById("modal-nama").textContent = escapeHtml(mk.nama);
+  document.getElementById("modal-kode").textContent = `Kode: ${escapeHtml(mk.kode)}`;
+  document.getElementById("modal-sks").textContent = `${mk.sks} SKS`;
+  document.getElementById("modal-tipe").textContent = mk.online ? "Online" : "Daring";
+  document.getElementById("modal-hari").textContent = escapeHtml(mk.hari);
+  document.getElementById("modal-jam").textContent = escapeHtml(mk.jam);
+  document.getElementById("modal-tempat").textContent = escapeHtml(tempat);
+  document.getElementById("modal-dosen").textContent = escapeHtml(mk.dosen || "—");
+
+  if (materiEl) {
+    if (href) {
+      materiEl.innerHTML = `<a class="btn" href="${href}" target="_blank" rel="noopener" style="font-size:0.78rem;padding:5px 10px;">Buka materi</a>`;
+    } else {
+      materiEl.innerHTML = `<span class="btn disabled" style="font-size:0.78rem;padding:5px 10px;">Belum ada</span>`;
+    }
+  }
+
+  const modal = document.getElementById("modal-detail");
+  const overlay = document.getElementById("modal-overlay");
+  if (modal) modal.showModal();
+  if (overlay) overlay.addEventListener("click", tutupDetail);
+}
+
+function tutupDetail() {
+  const modal = document.getElementById("modal-detail");
+  if (modal) modal.close();
+  state.mkDetail = null;
+}
+
+function hapusDetailMK() {
+  if (!state.mkDetail) return;
+  if (!confirm(`Hapus mata kuliah "${state.mkDetail.mk.nama}"?`)) return;
+
+  const index = state.mkDetail.index;
+  const mk = state.mkDetail.mk;
+
+  tutupDetail();
+  hapusMataKuliah(index);
+  renderJadwal();
+  renderKuliahBerikutnya();
+
+  tampilkanToastUndo(index, mk);
+}
+
+function tampilkanToastUndo(index, mk) {
+  const toast = document.getElementById("toast");
+  const isi = document.getElementById("toast-isi");
+  const btnAksi = document.getElementById("toast-aksi");
+  const btnTutup = document.getElementById("toast-tutup");
+
+  if (!toast || !isi || !btnAksi || !btnTutup) return;
+
+  if (state.undo.timer) clearTimeout(state.undo.timer);
+
+  isi.textContent = `"${mk.nama}" dihapus.`;
+  btnAksi.textContent = "Batalkan";
+  state.undo.mk = mk;
+  state.undo.index = index;
+
+  toast.hidden = false;
+
+  btnAksi.onclick = () => {
+    batalkanHapus();
+    toast.hidden = true;
+  };
+
+  btnTutup.onclick = () => {
+    toast.hidden = true;
+  };
+
+  state.undo.timer = setTimeout(() => {
+    state.undo = { mk: null, index: null, timer: null };
+    toast.hidden = true;
+  }, 5000);
+}
+
+function batalkanHapus() {
+  if (state.undo.index == null || !state.undo.mk) return;
+  const { mk, index } = state.undo;
+  mataKuliah.splice(index, 0, mk);
+  simpanMataKuliah(mataKuliah);
+  renderJadwal();
+  renderKuliahBerikutnya();
+  state.undo = { mk: null, index: null, timer: null };
+}
+
+// ---------- Modal form tambah/edit ----------
+
+function bukaForm(index) {
+  state.indexEdit = index === undefined ? null : index;
+  const judul = document.getElementById("modal-form-judul");
+  const form = document.getElementById("form-mk");
+  const inputIndex = document.getElementById("input-index-edit");
+
+  if (judul) judul.textContent = index === undefined ? "Tambah mata kuliah" : "Edit mata kuliah";
+  if (form) form.reset();
+  if (inputIndex) inputIndex.value = index === undefined ? "" : index;
+
+  const mk = index !== null ? mataKuliah[index] : null;
+  if (mk) {
+    document.getElementById("input-nama").value = mk.nama;
+    document.getElementById("input-kode").value = mk.kode;
+    document.getElementById("input-sks").value = mk.sks;
+    document.getElementById("input-hari").value = mk.hari;
+    document.getElementById("input-jam").value = mk.jam;
+    document.getElementById("input-ruang").value = mk.ruang;
+    document.getElementById("input-dosen").value = mk.dosen;
+    document.getElementById("input-materi").value = mk.materi;
+    document.getElementById("input-online").checked = mk.online === true;
+  } else {
+    document.getElementById("input-nama").value = "";
+    document.getElementById("input-kode").value = "";
+    document.getElementById("input-sks").value = "3";
+    document.getElementById("input-hari").value = "Senin";
+    document.getElementById("input-jam").value = "";
+    document.getElementById("input-ruang").value = "";
+    document.getElementById("input-dosen").value = "";
+    document.getElementById("input-materi").value = "";
+    document.getElementById("input-online").checked = false;
+  }
+
+  const modal = document.getElementById("modal-form");
+  const overlay = document.getElementById("modal-form-overlay");
+  if (modal) modal.showModal();
+  if (overlay) overlay.addEventListener("click", tutupForm);
+}
+
+function tutupForm() {
+  const modal = document.getElementById("modal-form");
+  if (modal) modal.close();
+  state.indexEdit = null;
+  document.querySelectorAll(".pesan-field").forEach(el => { el.hidden = true; });
+  document.querySelectorAll(".input-error").forEach(el => el.classList.remove("input-error"));
+}
+
+function simpanFormHandler(e) {
+  e.preventDefault();
+  const btnSimpan = document.getElementById("btn-simpan-mk");
+  document.querySelectorAll(".pesan-field").forEach(el => { el.hidden = true; });
+  document.querySelectorAll(".input-error").forEach(el => el.classList.remove("input-error"));
+
+  const inputNama = document.getElementById("input-nama");
+  const inputJam = document.getElementById("input-jam");
+
+  const nama = inputNama.value.trim();
+  const kode = document.getElementById("input-kode").value.trim();
+  const sks = Number(document.getElementById("input-sks").value);
+  const hari = document.getElementById("input-hari").value;
+  const jam = inputJam.value.trim();
+  const ruang = document.getElementById("input-ruang").value.trim();
+  const dosen = document.getElementById("input-dosen").value.trim();
+  const materi = document.getElementById("input-materi").value.trim();
+  const online = document.getElementById("input-online").checked;
+
+  let adaError = false;
+
+  if (!nama) {
+    inputNama.classList.add("input-error");
+    const err = document.getElementById("error-nama");
+    err.textContent = "Nama mata kuliah wajib diisi.";
+    err.hidden = false;
+    inputNama.focus();
+    adaError = true;
+  }
+  if (!adaError && !/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(jam)) {
+    inputJam.classList.add("input-error");
+    const err = document.getElementById("error-jam");
+    err.textContent = "Format jam tidak valid (contoh: 08:20-10:50).";
+    err.hidden = false;
+    inputJam.focus();
+    adaError = true;
+  }
+  if (adaError) return;
+
+  // Loading state
+  if (btnSimpan) {
+    btnSimpan.disabled = true;
+    btnSimpan.textContent = "Menyimpan...";
+    btnSimpan.setAttribute("aria-busy", "true");
+  }
+
+  const mkBaru = { kode, nama, hari, jam, sks, ruang, dosen, materi, online };
+
+  if (state.indexEdit === null) {
+    tambahMataKuliah(mkBaru);
+  } else {
+    ubahMataKuliah(state.indexEdit, mkBaru);
+  }
+
+  tutupForm();
+  renderJadwal();
+  renderKuliahBerikutnya();
+
+  if (btnSimpan) {
+    btnSimpan.disabled = false;
+    btnSimpan.textContent = "Simpan";
+    btnSimpan.removeAttribute("aria-busy");
+  }
+}
+
+// ---------- Pencarian ----------
+
+function inisialisasiPencarian() {
+  const input = document.getElementById("input-cari");
+  const btnHapus = document.getElementById("btn-hapus-cari");
+  if (!input) return;
+
+  let timeout;
+  input.addEventListener("input", () => {
+    state.cariTeks = input.value;
+    btnHapus.hidden = !state.cariTeks;
+    clearTimeout(timeout);
+    timeout = setTimeout(() => {
+      renderJadwal();
+    }, 150);
+  });
+
+  btnHapus.addEventListener("click", () => {
+    input.value = "";
+    state.cariTeks = "";
+    btnHapus.hidden = true;
+    renderJadwal();
+    input.focus();
+  });
 }
 
 // ---------- Pembaruan realtime ----------
@@ -771,6 +1040,7 @@ function perbaruiHighlight() {
 
 function perbarui() {
   renderKuliahBerikutnya();
+  renderStats();
   perbaruiHighlight();
   perbaruiStatusBaris();
 }
@@ -853,12 +1123,67 @@ document.addEventListener("DOMContentLoaded", () => {
   inisialisasiNotif();
   inisialisasiInstall();
   inisialisasiOfflineIndicator();
+  inisialisasiPencarian();
   registrasiServiceWorker();
   renderHeader();
   renderJadwal();
   perbarui();
   mulaiLoopRealtime();
   jadwalkanPerubahanBerikutnya();
+
+  // Tombol tambah mata kuliah
+  const btnTambah = document.getElementById("btn-tambah-mk");
+  if (btnTambah) {
+    btnTambah.addEventListener("click", () => bukaForm());
+  }
+
+  // Detail modal: tutup & hapus
+  const btnTutupDetail = document.getElementById("btn-tutup-modal");
+  const btnTutupDetail2 = document.getElementById("btn-tutup-modal-2");
+  const btnHapusDetail = document.getElementById("btn-hapus-mk");
+  if (btnTutupDetail) btnTutupDetail.addEventListener("click", tutupDetail);
+  if (btnTutupDetail2) btnTutupDetail2.addEventListener("click", tutupDetail);
+  if (btnHapusDetail) btnHapusDetail.addEventListener("click", hapusDetailMK);
+
+  // Edit dari detail modal -> buka form
+  const btnEditDetail = document.getElementById("btn-edit-mk");
+  if (btnEditDetail) {
+    btnEditDetail.addEventListener("click", () => {
+      if (state.mkDetail != null) {
+        const indexEdit = state.mkDetail.index;
+        tutupDetail();
+        bukaForm(indexEdit);
+      }
+    });
+  }
+
+  // Form modal: tutup, batal, simpan
+  const btnTutupForm = document.getElementById("btn-tutup-form");
+  const btnBatalForm = document.getElementById("btn-batal-form");
+  const formMk = document.getElementById("form-mk");
+  if (btnTutupForm) btnTutupForm.addEventListener("click", tutupForm);
+  if (btnBatalForm) btnBatalForm.addEventListener("click", tutupForm);
+  if (formMk) formMk.addEventListener("submit", simpanFormHandler);
+
+  // Escape key untuk tutup modal
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const detailModal = document.getElementById("modal-detail");
+      const formModal = document.getElementById("modal-form");
+      if (detailModal && detailModal.open) {
+        tutupDetail();
+      }
+      if (formModal && formModal.open) {
+        tutupForm();
+      }
+    }
+  });
+
+  // Tombol tambah dari empty state
+  const btnKosong2 = document.getElementById("btn-tambah-dari-kosong-2");
+  if (btnKosong2) {
+    btnKosong2.addEventListener("click", () => bukaForm());
+  }
 });
 
 document.addEventListener("visibilitychange", () => {

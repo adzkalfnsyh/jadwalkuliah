@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Jadwal Kuliah Adzka</title>
+  <title>Jadwal Kuliah Adzka — Jadwal Kuliah Harian</title>
+  <meta name="description" content="Website jadwal kuliah pribadi Muhammad Adzka Alfiansyah. Lihat jadwal mata kuliah, ruang, dosen, dan materi setiap hari.">
 
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2563eb" media="(prefers-color-scheme: light)">
@@ -43,6 +44,8 @@
   </script>
 </head>
 <body>
+  <a class="skip-link" href="#konten-utama">Langsung ke konten utama</a>
+
   <noscript>
     <div class="noscript-warning">
       JavaScript dimatikan. Jadwal tidak dapat ditampilkan. Aktifkan JavaScript untuk melihat jadwal kuliah.
@@ -52,7 +55,8 @@
   <header class="site-header">
     <div class="site-header-inner">
       <div class="brand">
-        <div class="brand-logo" aria-hidden="true">
+        <a href="#" class="brand-link" aria-label="Kembali ke beranda">
+          <div class="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4.5" width="18" height="16.5" rx="2"></rect>
             <path d="M3 10h18"></path>
@@ -64,9 +68,11 @@
           </svg>
         </div>
         <div class="brand-text">
-          <div class="brand-title">Jadwal Kuliah Adzka</div>
-          <div class="brand-sub" id="info-semester"></div>
+          <h1 class="brand-title">Jadwal Kuliah Adzka</h1>
+          <div class="brand-tagline" id="info-semester"></div>
+          <div class="brand-sub">Jadwal mata kuliah, ruang, dosen, dan materi setiap hari</div>
         </div>
+        </a>
       </div>
       <div class="header-right">
         <div class="identity">
@@ -121,11 +127,32 @@
     </div>
   </header>
 
-  <main>
+  <main id="konten-utama">
     <section class="hero">
       <div class="hero-time" id="jam-sekarang"></div>
       <div class="hero-offline" id="info-offline" hidden>
         Mode offline — jadwal tetap bisa dibuka
+      </div>
+    </section>
+
+    <section class="section stats-section">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-nilai" id="stat-total-mk">0</div>
+          <div class="stat-label">Mata kuliah</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-nilai" id="stat-total-sks">0</div>
+          <div class="stat-label">Total SKS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-nilai" id="stat-hari-ini">0</div>
+          <div class="stat-label">Kuliah hari ini</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-nilai" id="stat-sks-hari-ini">0</div>
+          <div class="stat-label">SKS hari ini</div>
+        </div>
       </div>
     </section>
 
@@ -137,14 +164,34 @@
     <section class="section">
       <div class="section-head">
         <h2 class="section-title">Jadwal mingguan</h2>
-        <div class="filter-group" role="group" aria-label="Filter jadwal">
-          <button type="button" class="filter-btn" data-filter="semua">Semua</button>
-          <button type="button" class="filter-btn" data-filter="hari-ini">Hari ini</button>
+        <div class="controls">
+          <div class="search-box" role="search" aria-label="Cari mata kuliah">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.3-4.3"></path>
+            </svg>
+            <input type="search" id="input-cari" placeholder="Cari mata kuliah, dosen, ruang..." aria-label="Cari mata kuliah" autocomplete="off">
+            <button type="button" id="btn-hapus-cari" hidden aria-label="Hapus pencarian">×</button>
+          </div>
+          <div class="filter-group" role="group" aria-label="Filter jadwal">
+            <button type="button" class="filter-btn" data-filter="semua">Semua</button>
+            <button type="button" class="filter-btn" data-filter="hari-ini">Hari ini</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-add" id="btn-tambah-mk" aria-label="Tambah mata kuliah">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Tambah
+            </button>
+          </div>
         </div>
       </div>
       <div id="daftar-hari"></div>
       <div id="jadwal-kosong" class="jadwal-kosong" hidden>
-        Tidak ada kuliah hari ini.
+        Tidak ada jadwal yang cocok.
+        <button type="button" class="btn" id="btn-tambah-dari-kosong-2" style="margin-top:12px; display:inline-block;">Tambah mata kuliah</button>
       </div>
     </section>
   </main>
@@ -152,6 +199,134 @@
   <footer class="site-footer">
     Website jadwal kuliah pribadi · Muhammad Adzka Alfiansyah
   </footer>
+
+  <!-- Modal detail mata kuliah -->
+  <dialog class="modal" id="modal-detail">
+    <div class="modal-overlay" id="modal-overlay"></div>
+    <div class="modal-panel">
+      <button type="button" class="modal-close" id="btn-tutup-modal" aria-label="Tutup detail">&times;</button>
+      <div class="modal-header">
+        <h3 id="modal-nama" class="modal-nama"></h3>
+        <div class="modal-meta">
+          <span id="modal-kode" class="badge-kode"></span>
+          <span id="modal-sks" class="badge-sks">SKS</span>
+          <span id="modal-tipe" class="badge-tipe"></span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-row">
+          <span class="modal-kunci">Hari</span>
+          <span id="modal-hari" class="modal-nilai"></span>
+        </div>
+        <div class="modal-row">
+          <span class="modal-kunci">Jam</span>
+          <span id="modal-jam" class="modal-nilai"></span>
+        </div>
+        <div class="modal-row">
+          <span class="modal-kunci">Tempat</span>
+          <span id="modal-tempat" class="modal-nilai"></span>
+        </div>
+        <div class="modal-row">
+          <span class="modal-kunci">Kode dosen</span>
+          <span id="modal-dosen" class="modal-nilai"></span>
+        </div>
+        <div class="modal-row">
+          <span class="modal-kunci">Materi</span>
+          <div id="modal-materi" class="modal-nilai"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="btn-edit-mk" aria-label="Edit mata kuliah">Edit</button>
+        <button type="button" class="btn btn-outline btn-hapus" id="btn-hapus-mk" aria-label="Hapus mata kuliah">Hapus</button>
+        <button type="button" class="btn btn-close-modal" id="btn-tutup-modal-2">Tutup</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal form tambah/edit mata kuliah -->
+  <dialog class="modal" id="modal-form">
+    <div class="modal-overlay" id="modal-form-overlay"></div>
+    <div class="modal-panel modal-panel-form">
+      <button type="button" class="modal-close" id="btn-tutup-form" aria-label="Tutup formulir">&times;</button>
+      <div class="modal-form-header">
+        <h3 id="modal-form-judul" class="modal-form-judul">Tambah mata kuliah</h3>
+        <p class="modal-form-deskripsi">Isi data mata kuliah yang akan ditambahkan ke jadwal.</p>
+      </div>
+      <div class="modal-form-body">
+        <form id="form-mk" novalidate>
+          <div class="form-group">
+            <label class="form-label">Nama mata kuliah <span class="wajib">*</span></label>
+            <input type="text" id="input-nama" required placeholder="Contoh: Web Programming II" maxlength="100" autocomplete="off">
+            <div id="error-nama" class="pesan-field" hidden></div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Kode mata kuliah</label>
+              <input type="text" id="input-kode" placeholder="Contoh: 0407" maxlength="20" autocomplete="off">
+              <div id="error-kode" class="pesan-field" hidden></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">SKS</label>
+              <input type="number" id="input-sks" min="1" max="10" value="3" required autocomplete="off">
+              <div id="error-sks" class="pesan-field" hidden></div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Hari <span class="wajib">*</span></label>
+              <select id="input-hari" required autocomplete="off">
+                <option value="Senin">Senin</option>
+                <option value="Selasa">Selasa</option>
+                <option value="Rabu">Rabu</option>
+                <option value="Kamis">Kamis</option>
+                <option value="Jumat">Jumat</option>
+                <option value="Sabtu">Sabtu</option>
+                <option value="Minggu">Minggu</option>
+              </select>
+              <div id="error-hari" class="pesan-field" hidden></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jam <span class="wajib">*</span></label>
+              <input type="text" id="input-jam" placeholder="Contoh: 08:20-10:50" pattern="\d{2}:\d{2}-\d{2}:\d{2}" required autocomplete="off">
+              <div id="error-jam" class="pesan-field" hidden></div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Ruang</label>
+              <input type="text" id="input-ruang" placeholder="Contoh: A303-N1" maxlength="50" autocomplete="off">
+              <div id="error-ruang" class="pesan-field" hidden></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kode dosen</label>
+              <input type="text" id="input-dosen" placeholder="Contoh: WWK" maxlength="20" autocomplete="off">
+              <div id="error-dosen" class="pesan-field" hidden></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Link materi (Google Drive / lain)</label>
+            <input type="url" id="input-materi" placeholder="https://drive.google.com/..." maxlength="500" autocomplete="off">
+            <div id="error-materi" class="pesan-field" hidden></div>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="input-online"> Mata kuliah online (tanpa ruang fisik)
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" id="btn-batal-form">Batal</button>
+            <button type="submit" class="btn" id="btn-simpan-mk">Simpan</button>
+          </div>
+          <input type="hidden" id="input-index-edit">
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast notifikasi (undo) -->
+  <div class="toast" id="toast" role="alert" aria-live="polite" hidden>
+    <div class="toast-isi"></div>
+    <button type="button" class="btn-outline toast-tombol" id="toast-aksi">Batalkan</button>
+    <button type="button" class="btn-outline toast-tutup" id="toast-tutup">&times;</button>
+  </div>
 
   <script src="data.js"></script>
   <script src="script.js"></script>
